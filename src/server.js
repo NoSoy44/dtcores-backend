@@ -11,9 +11,22 @@ import reportsRoutes from "./modules/reports/reports.routes.js";
 
 const app = express();
 
+// ⭐ Lista de orígenes permitidos
+const allowedOrigins = [
+  "http://localhost:5173",           // Desarrollo
+  "https://dtcores.efrenmunoz.cl",   // Producción
+];
+
+// ⭐ Middleware CORS seguro
 app.use(
   cors({
-    origin: "http://localhost:5173",
+    origin: (origin, callback) => {
+      // Permite herramientas sin origin (Postman, Curl)
+      if (!origin || allowedOrigins.includes(origin)) {
+        return callback(null, true);
+      }
+      return callback(new Error(`CORS bloqueado: ${origin}`));
+    },
     credentials: true,
   })
 );
@@ -25,10 +38,11 @@ app.use("/auth", authRoutes);
 app.use("/contacts", contactsRoutes);
 app.use("/deals", dealsRoutes);
 app.use("/tasks", taskRoutes);
-app.use("/analytics", analyticsRoutes); // ✅ ruta final correcta
+app.use("/analytics", analyticsRoutes);
 app.use("/reports", reportsRoutes);
 
 const PORT = process.env.PORT || 3000;
+
 app.listen(PORT, () => {
   console.log(`🚀 API escuchando en http://localhost:${PORT}`);
 });
