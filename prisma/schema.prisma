@@ -1,0 +1,103 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model Contact {
+  id      Int      @id @default(autoincrement())
+  name    String
+  email   String?  @unique
+  phone   String?
+  company String?
+  title   String?
+  notes   String?
+  tags    String[]
+
+  // Relación con el usuario propietario (User)
+  ownerId Int
+  owner   User @relation("UserContacts", fields: [ownerId], references: [id])
+
+  // 👇 Nueva relación inversa con Deal
+  deals Deal[] // Un contacto puede tener muchas oportunidades (deals)
+  tasks Task[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([ownerId, name])
+}
+
+enum Role {
+  ADMIN
+  EXEC
+}
+
+enum Stage {
+  PROSPECT // contacto inicial
+  QUALIFIED // validado/interesado
+  PROPOSAL // propuesta enviada
+  NEGOTIATION // negociación activa
+  WON // cerrado ganado
+  LOST // cerrado perdido
+}
+
+model Deal {
+  id          Int      @id @default(autoincrement())
+  title       String
+  amount      Decimal? @db.Decimal(12, 2)
+  stage       Stage    @default(PROSPECT)
+  order       Int      @default(0) // posición dentro de la columna (stage)
+  probability Int? // % opcional
+  notes       String?
+
+  // dueño del deal
+  ownerId Int
+  owner   User @relation(fields: [ownerId], references: [id])
+
+  // opcional: vínculo a un contacto (si lo quieres ya)
+  contactId Int?
+  contact   Contact? @relation(fields: [contactId], references: [id])
+  tasks     Task[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+model Task {
+  id          Int       @id @default(autoincrement())
+  title       String
+  description String?
+  dueDate     DateTime?
+  status      String    @default("pending") // pending | done | canceled
+  priority    String? // baja, media, alta (opcional)
+  ownerId     Int
+  dealId      Int?
+  contactId   Int?
+
+  owner   User     @relation(fields: [ownerId], references: [id])
+  deal    Deal?    @relation(fields: [dealId], references: [id])
+  contact Contact? @relation(fields: [contactId], references: [id])
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([ownerId, dueDate])
+}
+
+// Relación inversa en User (agregar si aún no la tienes)
+model User {
+  id           Int       @id @default(autoincrement())
+  name         String
+  email        String    @unique
+  passwordHash String
+  role         Role      @default(EXEC)
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+  contacts     Contact[] @relation("UserContacts")
+  deals        Deal[] // 👈 muchos deals por usuario
+  tasks        Task[]
+}
